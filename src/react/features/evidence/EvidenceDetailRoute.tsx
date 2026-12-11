@@ -18,6 +18,7 @@ export function EvidenceDetailRoute() {
   const { evidenceId = "" } = useParams<{ evidenceId: string }>();
   const { data, notes, onSaveNote, onReviewChange, withReviewEdits } =
     useLayoutContext();
+     	if (!evidenceId) return null;
   const { state, retry } = useEvidenceItem(evidenceId, data.people);
 
   if (state.status === "loading") {
