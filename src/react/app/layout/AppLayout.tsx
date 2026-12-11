@@ -6,6 +6,7 @@ import { ErrorState } from "../../shared/components/ErrorState.tsx";
 import { LoadingState } from "../../shared/components/LoadingState.tsx";
 import type { LayoutContext } from "../../shared/data/caseDataOutlet.ts";
 import { useCaseData } from "../../shared/data/useCaseData.ts";
+import { RealtimeProvider } from "../../shared/realtime/RealtimeProvider.tsx";
 import { BookmarksProvider } from "../../shared/state/BookmarksProvider.tsx";
 import {
   applyReviewEdits,
@@ -75,9 +76,11 @@ export function AppLayout() {
   return (
     // Bookmarks are provided through React Context (useBookmarks()); the
     // rest of the shared state goes through the outlet context.
-    <BookmarksProvider>
-      <AppHeader />
-      <main className="app-main">{content}</main>
-    </BookmarksProvider>
+    <RealtimeProvider>
+      <BookmarksProvider>
+        <AppHeader />
+        <main className="app-main">{content}</main>
+      </BookmarksProvider>
+    </RealtimeProvider>
   );
 }

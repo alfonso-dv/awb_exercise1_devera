@@ -14,7 +14,7 @@ interface BookmarkButtonProps {
  * EvidenceList, EvidenceCard) no longer pass bookmark props through.
  */
 export function BookmarkButton({ evidenceId, title }: BookmarkButtonProps) {
-  const { isBookmarked, toggleBookmark } = useBookmarks();
+  const { isBookmarked, toggleBookmark, canToggle } = useBookmarks();
   const bookmarked = isBookmarked(evidenceId);
 
   function handleClick(event: MouseEvent<HTMLButtonElement>): void {
@@ -30,6 +30,14 @@ export function BookmarkButton({ evidenceId, title }: BookmarkButtonProps) {
       className={bookmarked ? "bookmark-btn active" : "bookmark-btn"}
       aria-label={`Toggle bookmark for ${title}`}
       aria-pressed={bookmarked}
+      // Disconnected from the shared workspace: a click couldn't reach the
+      // server, so don't pretend it worked — disable instead.
+      disabled={!canToggle}
+      title={
+        canToggle
+          ? undefined
+          : "Not connected — bookmarks can't be changed right now"
+      }
       onClick={handleClick}
     >
       <span className="bookmark-icon">{bookmarked ? "★" : "☆"}</span>

@@ -5,9 +5,15 @@ import { EmptyState } from "../../../shared/components/EmptyState.tsx";
 interface BookmarksListProps {
   items: readonly Evidence[];
   onToggleBookmark: (id: EvidenceId) => void;
+  /** False while bookmarks can't be changed (disconnected). */
+  canToggle: boolean;
 }
 
-export function BookmarksList({ items, onToggleBookmark }: BookmarksListProps) {
+export function BookmarksList({
+  items,
+  onToggleBookmark,
+  canToggle
+}: BookmarksListProps) {
   if (items.length === 0) {
     return (
       <EmptyState>
@@ -30,6 +36,7 @@ export function BookmarksList({ items, onToggleBookmark }: BookmarksListProps) {
           <button
             type="button"
             className="btn btn-small btn-secondary"
+            disabled={!canToggle}
             onClick={() => onToggleBookmark(ev.id)}
           >
             Remove

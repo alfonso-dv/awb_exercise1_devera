@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { EvidenceId } from "../../../types.ts";
 import { readStoredBookmarks, writeStoredBookmarks } from "../../../storage.ts";
 import { STORAGE_KEY_BOOKMARKS } from "../../../state.ts";
+import { useRealtime } from "../realtime/realtimeContext.ts";
 import { frozenBookmarks, toggleBookmarkId } from "./bookmarks.ts";
 import { BookmarksContext, type BookmarksValue } from "./bookmarksContext.ts";
 
@@ -10,10 +11,15 @@ interface BookmarksProviderProps {
 }
 
 /**
- * Owns the bookmark state and makes it (plus the toggle function) available
- * to every component below it via useBookmarks() — no props needed on the way
- * down. Placed in AppLayout, i.e. still at the lowest common owner of all
- * components that use bookmarks.
+ * Makes the bookmark state (plus the toggle function) available to every
+ * component below it via useBookmarks(). Placed in AppLayout.
+ *
+ * Two modes:
+ * - shared (Exercise 7, dev backend running): the bookmarks ARE the server's
+ *   latest set, received over the WebSocket. A toggle is only sent to the
+ *   server; the UI changes when the server's broadcast comes back — for this
+ *   tab and every other tab at the same time.
+ * - local (static build, no server): this browser's localStorage, as before.
  */
 export function BookmarksProvider({ children }: BookmarksProviderProps) {
   // Lazy initialiser: localStorage is read once, on the first render only.
@@ -38,16 +44,31 @@ export function BookmarksProvider({ children }: BookmarksProviderProps) {
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
-  function toggleBookmark(id: EvidenceId): void {
+  const realtime = useRealtime();
+  const shared = realtime.status !== "off";
+
+  function toggleLocal(id: EvidenceId): void {
     const next = toggleBookmarkId(bookmarks, id);
     setBookmarks(next);
     writeStoredBookmarks(next);
   }
 
+  function toggleShared(id: EvidenceId): void {
+    // No local change: wait for the server's "bookmarks-updated" broadcast.
+    realtime.send({ type: "toggle-bookmark", evidenceId: id });
+  }
+
+  const current: readonly EvidenceId[] = shared
+    ? (realtime.bookmarks ?? [])
+    : bookmarks;
+
   const value: BookmarksValue = {
-    bookmarks,
-    isBookmarked: (id) => bookmarks.includes(id),
-    toggleBookmark
+    bookmarks: current,
+    isBookmarked: (id) => current.includes(id),
+    toggleBookmark: shared ? toggleShared : toggleLocal,
+    mode: shared ? "shared" : "local",
+    canToggle:
+      !shared || (realtime.status === "live" && realtime.bookmarks !== null)
   };
 
   return <BookmarksContext value={value}>{children}</BookmarksContext>;

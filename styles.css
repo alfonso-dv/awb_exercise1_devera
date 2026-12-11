@@ -891,3 +891,47 @@ a.tab-btn {
 .error-state p {
   margin: 0 0 10px;
 }
+
+/* React app, Exercise 7: shared-workspace connection status + presence. */
+.live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e8ecf5;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #9aa4b5;
+}
+.live-status-live .live-dot {
+  background: #3ddc84;
+}
+.live-status-connecting .live-dot,
+.live-status-reconnecting .live-dot {
+  background: #f5b942;
+}
+.live-status-disconnected .live-dot {
+  background: #ff6b5b;
+}
+.presence-panel {
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 10px 16px;
+  margin-bottom: 16px;
+}
+.presence-panel p {
+  margin: 4px 0;
+}
+.bookmark-btn:disabled,
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
