@@ -1,0 +1,23 @@
+{
+  // Type-checks the dev server's WebSocket code (plain JavaScript with JSDoc)
+  // against the shared message protocol in src/shared/protocol.ts.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "server/realtime.mjs",
+    "server/workspaceSession.mjs",
+    "server/messages.mjs",
+    "src/shared/protocol.ts"
+  ]
+}

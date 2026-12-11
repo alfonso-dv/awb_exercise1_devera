@@ -101,7 +101,9 @@ reload and can be bookmarked.
 | State | Owner | How it reaches components | Persisted |
 |---|---|---|---|
 | Case data (read-only) | `useCaseData()` in `AppLayout` | outlet context → `useCaseDataFromLayout()` | – (fetched JSON) |
-| Bookmarks | `BookmarksProvider` (inside `AppLayout`) | React Context → `useBookmarks()` | localStorage |
+| Bookmarks (dev, backend running) | **the server** (`server/workspaceSession.mjs`, a `Set`); the tab's copy in `useWorkspaceSocket` | WebSocket → `RealtimeProvider` → `BookmarksProvider` → `useBookmarks()` | server memory only (lost on API restart) |
+| Bookmarks (no backend / production) | `BookmarksProvider` (inside `AppLayout`) | React Context → `useBookmarks()` | localStorage |
+| Connection status, own name, presence list | server (`members` Map) → `useWorkspaceSocket` in `RealtimeProvider` | React Context → `useRealtime()` | – |
 | Notes | `AppLayout` (`useState`) | outlet context: `notes`, `onSaveNote` → props | localStorage |
 | Review status / relevance edits | `AppLayout` (`useState`) | outlet context: `onReviewChange`; evidence passed down already merged (`applyReviewEdits`) | – (in memory, like the vanilla app) |
 | Evidence filters / search / sort | `EvidencePage` (`useReducer`) | props to `EvidenceToolbar` | – |
@@ -127,6 +129,20 @@ the visible timeline events.
 `public/data/*.json` is read). `VITE_DATA_SOURCE=api|static` overrides it.
 
 Full end-to-end diagram: [`data-flow.md`](data-flow.md).
+
+## Real-time layer (Exercise 7)
+
+| Part | Files | Job |
+|---|---|---|
+| **Protocol** | `src/shared/protocol.ts` | `ClientMessage` / `ServerMessage` unions, used by browser (import) and server (JSDoc, `tsconfig.server.json`) |
+| **Server** | `server/realtime.mjs`, `server/workspaceSession.mjs`, `server/messages.mjs` | WebSocket at `/ws` on the API's HTTP server; one in-memory session (bookmarks Set + members Map) that owns every send/broadcast; validation of every incoming message |
+| **Connection hook** | `shared/realtime/useWorkspaceSocket.ts` (+ `parseServerMessage.ts`, `socketUrl.ts`) | open/close, status, `request-state` on every open, one automatic reconnect after 2 s |
+| **Provider** | `shared/realtime/RealtimeProvider.tsx` → `useRealtime()` | one connection per tab, only when `DATA_SOURCE === "api"` (otherwise status `"off"`) |
+| **UI** | `app/layout/LiveStatus.tsx`, `features/workspace/components/PresencePanel.tsx`, `BookmarkButton` | status pill, presence, stars disabled while not Live |
+
+`AppLayout` nests `<RealtimeProvider><BookmarksProvider>…`. In shared mode `BookmarksProvider`
+never changes bookmarks locally: `toggleBookmark` only sends `toggle-bookmark`, and the UI renders
+the set the server broadcasts back. Full flow: [`realtime-flow.md`](realtime-flow.md).
 
 ## Data flow
 

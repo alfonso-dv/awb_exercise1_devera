@@ -1,4 +1,5 @@
 import logoUrl from "../../../../assets/logo/logo.svg";
+import { LiveStatus } from "./LiveStatus.tsx";
 import { NavBar } from "./NavBar.tsx";
 
 export function AppHeader() {
@@ -16,6 +17,7 @@ export function AppHeader() {
             <p className="subtitle">
               Investigate the failure of an AI-assisted rehabilitation robot.
             </p>
+            <LiveStatus />
           </div>
         </div>
         <NavBar />

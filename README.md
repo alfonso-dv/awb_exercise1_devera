@@ -66,6 +66,23 @@ forwards them to every API request), or directly to an API URL:
 
 Example: `http://localhost:5173/react.html?delay=1500#/evidence`.
 
+## Live shared Workspace (WebSockets, dev only)
+
+Since Exercise 7 the same backend also runs a **WebSocket server** at `/ws`
+(`server/realtime.mjs`). With `npm run api` + `npm run dev` (or `npm run dev:all`), every open tab
+shares one Workspace:
+
+- bookmarks made in one tab appear in all other tabs immediately, without a reload;
+- each tab gets a random name (`Investigator-42`), and the Workspace lists who is connected;
+- the header shows **Live**, **Reconnecting…** or **Disconnected** (with a **Reconnect** button).
+
+The shared bookmarks live **in server memory only**: restarting the API clears them. Every
+incoming message is validated on the server (`server/messages.mjs`). The message types are shared
+by browser and server in `src/shared/protocol.ts`. Without a backend (production build / GitHub
+Pages) the header shows **Local only** and bookmarks are kept in `localStorage` as before.
+
+Diagram: [`docs/realtime-flow.md`](docs/realtime-flow.md). Test page: `react.html#/sandbox/websocket`.
+
 ## Code quality & CI/CD
 
 ```bash
@@ -86,8 +103,8 @@ npm run typecheck     # TypeScript (strict)
 - **People & Locations** — profile cards for the investigation team and the six key locations.
 - **Timeline** — chronological view of case events with filtering and links to related evidence.
 - **Investigator workspace** — bookmarked evidence, personal notes, and a hypothesis draft form.
-  Workspace data is saved to your browser's local storage and will still be there when you reload
-  the page.
+  Notes and the hypothesis draft are saved to your browser's local storage. Bookmarks are shared
+  live between all open tabs while the dev backend runs, and saved locally otherwise.
 
 ## Browser requirements
 

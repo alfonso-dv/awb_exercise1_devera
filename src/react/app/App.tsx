@@ -11,6 +11,7 @@ import { TeamLayout } from "../features/team/TeamLayout.tsx";
 import { TimelinePage } from "../features/timeline/TimelinePage.tsx";
 import { EffectsLab } from "../sandbox/EffectsLab.tsx";
 import { KeyIdentityDemo } from "../sandbox/KeyIdentityDemo.tsx";
+import { WebSocketLab } from "../sandbox/WebSocketLab.tsx";
 import { AppLayout } from "./layout/AppLayout.tsx";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 
@@ -50,6 +51,8 @@ export function App() {
           <Route path="sandbox/keys" element={<KeyIdentityDemo />} />
           {/* Exercise 6, Demos 1–3: effects lab (not linked in the nav). */}
           <Route path="sandbox/effects" element={<EffectsLab />} />
+          {/* Exercise 7, Demo 2: minimal WebSocket lifecycle. */}
+          <Route path="sandbox/websocket" element={<WebSocketLab />} />
 
           <Route path="*" element={<NotFoundPage />} />
         </Route>
