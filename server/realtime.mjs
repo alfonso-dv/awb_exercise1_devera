@@ -3,18 +3,25 @@
 // in dev, so the browser connects to ws://localhost:5173/ws.
 
 import { WebSocketServer } from "ws";
+import { loadEvidenceIds, parseClientMessage } from "./messages.mjs";
 import { createWorkspaceSession } from "./workspaceSession.mjs";
 
-/** @typedef {import("../src/shared/protocol.ts").ClientMessage} ClientMessage */
+/** Largest message accepted; bigger ones close the connection (code 1009). */
+const MAX_MESSAGE_BYTES = 4 * 1024;
 
 /**
  * Attach the WebSocket server to an existing HTTP server.
  * @param {import("node:http").Server} httpServer
  */
 export function attachRealtime(httpServer) {
-  const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
+  const wss = new WebSocketServer({
+    server: httpServer,
+    path: "/ws",
+    maxPayload: MAX_MESSAGE_BYTES
+  });
   // One shared Workspace for everybody (the exercise needs only one).
   const session = createWorkspaceSession();
+  const validEvidenceIds = loadEvidenceIds();
 
   wss.on("connection", (socket, request) => {
     const name = session.join(socket);
@@ -22,24 +29,33 @@ export function attachRealtime(httpServer) {
 
     socket.on("message", (data) => {
       const text = data.toString();
-      console.log(`[ws] message ${session.nameOf(socket)}: ${text}`);
+      console.log(
+        `[ws] message ${session.nameOf(socket)}: ${text.slice(0, 200)}`
+      );
 
-      /** @type {ClientMessage} */
-      let message;
       try {
-        message = JSON.parse(text);
-      } catch {
-        session.sendError(socket, "Message is not valid JSON.");
-        return;
-      }
+        const result = parseClientMessage(text, validEvidenceIds);
+        if (!result.ok) {
+          console.warn(
+            `[ws] rejected ${session.nameOf(socket)}: ${result.error}`
+          );
+          session.sendError(socket, result.error);
+          return;
+        }
 
-      switch (message.type) {
-        case "request-state":
-          session.sendState(socket);
-          break;
-        case "toggle-bookmark":
-          session.toggleBookmark(message.evidenceId);
-          break;
+        const message = result.message;
+        switch (message.type) {
+          case "request-state":
+            session.sendState(socket);
+            break;
+          case "toggle-bookmark":
+            session.toggleBookmark(message.evidenceId);
+            break;
+        }
+      } catch (error) {
+        // Safety net: a bug in a handler must not take the whole server down.
+        console.error("[ws] handler failed:", error);
+        session.sendError(socket, "The server could not process that message.");
       }
     });
 
