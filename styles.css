@@ -935,3 +935,16 @@ a.tab-btn {
   opacity: 0.45;
   cursor: not-allowed;
 }
+.live-reconnect {
+  margin-left: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.presence-offline {
+  border-left: 4px solid var(--color-warn);
+}

@@ -5,11 +5,16 @@ import { workspaceSocketUrl } from "./socketUrl.ts";
 
 /**
  * off          = real-time is not available here (static build, no server)
- * connecting   = first connection attempt in progress
+ * connecting   = connection attempt in progress (first, or a manual retry)
  * live         = connected, receiving updates
- * disconnected = the connection is gone
+ * reconnecting = the connection was lost; one automatic retry is pending
+ * disconnected = the connection is gone (the automatic retry failed too)
  */
-export type SocketStatus = "off" | "connecting" | "live" | "disconnected";
+export type SocketStatus =
+  "off" | "connecting" | "live" | "reconnecting" | "disconnected";
+
+/** Wait before the one automatic reconnect attempt. */
+export const RECONNECT_DELAY_MS = 2000;
 
 export interface WorkspaceSocket {
   status: SocketStatus;
@@ -23,6 +28,8 @@ export interface WorkspaceSocket {
   lastError: string | null;
   /** Send a message; false if the socket isn't open. */
   send: (message: ClientMessage) => boolean;
+  /** Try to connect again now (after "disconnected"). */
+  reconnect: () => void;
 }
 
 /**
@@ -39,57 +46,88 @@ export function useWorkspaceSocket(enabled: boolean): WorkspaceSocket {
   const [bookmarks, setBookmarks] = useState<readonly string[] | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  // Changing this number re-runs the effect: a manual reconnect.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
 
     // Set by our cleanup: a close we caused is not a "disconnect".
     let closedByUs = false;
-    const socket = new WebSocket(workspaceSocketUrl());
-    socketRef.current = socket;
+    // Has the one automatic retry for the current outage been used?
+    let autoRetried = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    socket.addEventListener("open", () => {
-      setStatus("live");
-      const request: ClientMessage = { type: "request-state" };
-      socket.send(JSON.stringify(request));
-    });
+    function connect(): void {
+      const socket = new WebSocket(workspaceSocketUrl());
+      socketRef.current = socket;
 
-    socket.addEventListener("message", (event: MessageEvent<unknown>) => {
-      const message = parseServerMessage(event.data);
-      if (!message) {
-        console.warn("Ignoring an unknown message from the server", event.data);
-        return;
-      }
-      switch (message.type) {
-        case "welcome":
-          setName(message.name);
-          break;
-        case "workspace-state":
-        case "bookmarks-updated":
-          setBookmarks(Object.freeze([...message.bookmarks]));
-          break;
-        case "presence-updated":
-          setNames(message.names);
-          break;
-        case "error":
-          console.warn("The server rejected a message:", message.message);
-          setLastError(message.message);
-          break;
-      }
-    });
+      socket.addEventListener("open", () => {
+        setStatus("live");
+        autoRetried = false; // a later outage gets its own automatic retry
+        // Always ask for the CURRENT state: after a reconnect we may have
+        // missed broadcasts while we were gone.
+        const request: ClientMessage = { type: "request-state" };
+        socket.send(JSON.stringify(request));
+      });
 
-    socket.addEventListener("close", () => {
-      if (!closedByUs) setStatus("disconnected");
-    });
+      socket.addEventListener("message", (event: MessageEvent<unknown>) => {
+        const message = parseServerMessage(event.data);
+        if (!message) {
+          console.warn(
+            "Ignoring an unknown message from the server",
+            event.data
+          );
+          return;
+        }
+        switch (message.type) {
+          case "welcome":
+            setName(message.name);
+            break;
+          case "workspace-state":
+          case "bookmarks-updated":
+            setBookmarks(Object.freeze([...message.bookmarks]));
+            break;
+          case "presence-updated":
+            setNames(message.names);
+            break;
+          case "error":
+            console.warn("The server rejected a message:", message.message);
+            setLastError(message.message);
+            break;
+        }
+      });
 
-    // Cleanup: close OUR socket when the app unmounts (and before
-    // StrictMode's dev re-run), and don't treat that as a lost connection.
+      socket.addEventListener("close", () => {
+        if (closedByUs) return;
+        if (!autoRetried) {
+          // Lost (or never got) the connection: one automatic retry soon.
+          autoRetried = true;
+          setStatus("reconnecting");
+          retryTimer = setTimeout(connect, RECONNECT_DELAY_MS);
+        } else {
+          setStatus("disconnected"); // the user can retry with reconnect()
+        }
+      });
+    }
+
+    connect();
+
+    // Cleanup: cancel a pending retry and close OUR socket when the app
+    // unmounts, before StrictMode's dev re-run, or before a manual
+    // reconnect — and don't treat that as a lost connection.
     return () => {
       closedByUs = true;
-      socket.close(1000, "app closed");
-      if (socketRef.current === socket) socketRef.current = null;
+      clearTimeout(retryTimer);
+      socketRef.current?.close(1000, "app closed");
+      socketRef.current = null;
     };
-  }, [enabled]);
+  }, [enabled, attempt]);
+
+  function reconnect(): void {
+    setStatus("connecting");
+    setAttempt((n) => n + 1);
+  }
 
   function send(message: ClientMessage): boolean {
     const socket = socketRef.current;
@@ -98,5 +136,5 @@ export function useWorkspaceSocket(enabled: boolean): WorkspaceSocket {
     return true;
   }
 
-  return { status, name, names, bookmarks, lastError, send };
+  return { status, name, names, bookmarks, lastError, send, reconnect };
 }

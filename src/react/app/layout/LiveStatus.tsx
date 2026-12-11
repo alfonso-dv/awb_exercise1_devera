@@ -5,6 +5,7 @@ const LABEL: Record<SocketStatus, string> = {
   off: "Local only",
   connecting: "Connecting…",
   live: "Live",
+  reconnecting: "Reconnecting…",
   disconnected: "Disconnected"
 };
 
@@ -12,13 +13,14 @@ const HINT: Record<SocketStatus, string> = {
   off: "No server: bookmarks are saved in this browser only.",
   connecting: "Connecting to the shared workspace…",
   live: "Connected: bookmark changes are shared live with every open tab.",
+  reconnecting: "Connection lost — trying again in a moment…",
   disconnected:
     "Not connected: bookmarks can't be changed until the connection is back."
 };
 
 /** Small status pill in the header, visible on every page. */
 export function LiveStatus() {
-  const { status } = useRealtime();
+  const { status, reconnect } = useRealtime();
   return (
     <span
       className={`live-status live-status-${status}`}
@@ -27,6 +29,11 @@ export function LiveStatus() {
     >
       <span className="live-dot" aria-hidden="true" />
       {LABEL[status]}
+      {status === "disconnected" && (
+        <button type="button" className="live-reconnect" onClick={reconnect}>
+          Reconnect
+        </button>
+      )}
     </span>
   );
 }
