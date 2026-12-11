@@ -24,6 +24,7 @@
 
 import express from "express";
 import { readFile } from "node:fs/promises";
+import { attachRealtime } from "./realtime.mjs";
 
 const PORT = Number(process.env.API_PORT ?? 3001);
 const DEFAULT_DELAY_MS = Number(process.env.API_DELAY_MS ?? 0);
@@ -127,6 +128,10 @@ app.use((err, req, res, _next) => {
   res.status(500).json({ error: "Internal server error" });
 });
 
-app.listen(PORT, () => {
+const httpServer = app.listen(PORT, () => {
   console.log(`Case-data API (dev only) on http://localhost:${PORT}/api`);
+  console.log(`WebSocket (dev only) on ws://localhost:${PORT}/ws`);
 });
+
+// Exercise 7: the WebSocket endpoint shares the HTTP server (and port).
+attachRealtime(httpServer);

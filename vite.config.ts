@@ -21,7 +21,9 @@ export default defineConfig({
     // (npm run api, port 3001). The browser only ever talks to Vite's origin,
     // so no CORS configuration is needed.
     proxy: {
-      "/api": "http://localhost:3001"
+      "/api": "http://localhost:3001",
+      // WebSocket upgrade requests to /ws are forwarded too (ws: true).
+      "/ws": { target: "ws://localhost:3001", ws: true }
     }
   },
   build: {
